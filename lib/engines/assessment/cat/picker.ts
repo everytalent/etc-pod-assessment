@@ -31,6 +31,9 @@ import {
   type SeniorityBand,
 } from "@/lib/db/schema";
 
+/** How much of a question's opening text counts it as the same question. */
+const STEM_CHARS = 120;
+
 const LEVEL_NEIGHBOURS: Record<PerformanceLevel, PerformanceLevel[]> = {
   below: ["nh"],
   nh: ["below", "g"],
@@ -177,6 +180,21 @@ async function pickFromCell(
     // it asked Postgres to compare a uuid column to the literal string
     // '__none__'.
     conditions.push(notInArray(questions.id, excludeIds));
+    // A bank can hold the same question more than once under different
+    // ids (authoring runs re-create them: the EWAS board had 18 copies of
+    // one risk-matrix MCQ). Excluding by id alone served candidates the
+    // same question two or three times, so also skip any question whose
+    // opening text matches one already answered, ignoring case and spacing.
+    const ids = sql.join(
+      excludeIds.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    );
+    conditions.push(sql`NOT EXISTS (
+      SELECT 1 FROM ${questions} AS seen
+      WHERE seen.id IN (${ids})
+        AND LEFT(LOWER(REGEXP_REPLACE(seen.question_text, '\\s+', ' ', 'g')), ${STEM_CHARS})
+          = LEFT(LOWER(REGEXP_REPLACE(${questions.questionText}, '\\s+', ' ', 'g')), ${STEM_CHARS})
+    )`);
   }
 
   const rows = await db

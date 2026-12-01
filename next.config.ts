@@ -21,7 +21,10 @@ const nextConfig: NextConfig = {
           },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          // Voice answers record on this site, so the microphone stays
+          // allowed for its own pages (and nobody else's). microphone=()
+          // blocked every voice answer from 2026-10-02 to 2026-12-01.
+          { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=()" },
         ],
       },
     ];
