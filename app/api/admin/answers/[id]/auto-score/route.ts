@@ -14,6 +14,7 @@
  * Permission: editor or above.
  */
 
+import { isAiMarked } from "@/lib/assessment/ai-cross-check";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
@@ -64,9 +65,9 @@ export async function POST(
   if (!row) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
-  if (row.questionType !== "open") {
+  if (!isAiMarked(row.questionType, null)) {
     return NextResponse.json(
-      { error: "wrong_type", message: "Auto-score is only valid on open-ended questions." },
+      { error: "wrong_type", message: "Auto-score is only for written or spoken answers." },
       { status: 400 },
     );
   }

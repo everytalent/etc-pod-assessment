@@ -170,7 +170,7 @@ export async function getAnsweredHistory(
     questionText: r.questionText,
     selectedOptions: r.selectedOptions,
     selectedLabel:
-      r.questionType === "open"
+      r.questionType === "open" || r.selectedOptions.length === 0
         ? null
         : r.selectedOptions
             .map(

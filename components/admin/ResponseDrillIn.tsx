@@ -522,7 +522,10 @@ function AnswerCard({
   viewerRole: AdminRoleClient;
   onScored: () => void;
 }) {
-  const isOpen = answer.questionType === "open";
+  // Any answer given in words (typed or spoken) is reviewed like an open
+  // answer, whatever the question type: voice, scenario and matching
+  // questions in validation banks are answered this way.
+  const isOpen = isWordAnswer(answer);
 
   return (
     <li className="rounded-2xl border border-border bg-background p-4">
@@ -1915,8 +1918,12 @@ function consensusBadge(c: "pending" | "gemini_only" | "agree" | "override"): {
 
 /* ---------- helpers ---------- */
 
+function isWordAnswer(a: AnswerRow): boolean {
+  return a.questionType === "open" || (a.selectedOptions.length === 0 && Boolean(a.textResponse || a.audioPath));
+}
+
 function summariseSelection(a: AnswerRow): string {
-  if (a.questionType === "open") {
+  if (isWordAnswer(a)) {
     if (a.audioPath) return "🎙️ Voice response";
     if (a.textResponse) return "📝 Text response";
     return "(no response)";

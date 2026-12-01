@@ -29,6 +29,20 @@ import {
 import { getStorageAdmin, VOICE_BUCKET } from "@/lib/supabase/storage-admin";
 import { isZohoArchived } from "@/lib/zoho/archive";
 
+/**
+ * Question types marked by the engine itself from the options picked.
+ * Every other type (open, voice, scenario, matching, sequence, formula)
+ * is answered in words, typed or spoken, and is marked by AI against its
+ * rubric. Scoring only "open" left validation banks, which are mostly
+ * voice and scenario questions, almost entirely unscored.
+ */
+const ENGINE_MARKED = new Set(["mcq", "true_false"]);
+
+/** True when this answer is marked by AI rather than by the engine. */
+export function isAiMarked(questionType: string, selectedOptions: readonly string[] | null): boolean {
+  return !ENGINE_MARKED.has(questionType) && !(selectedOptions && selectedOptions.length > 0);
+}
+
 export class CrossCheckError extends Error {
   constructor(
     public readonly code:
@@ -62,6 +76,7 @@ export async function planForResponse(responseId: string): Promise<CrossCheckPla
       textResponse: answers.textResponse,
       audioPath: answers.audioPath,
       questionType: questions.type,
+      selectedOptions: answers.selectedOptions,
       rubric: questions.scoringRubric,
       points: questions.points,
     })
@@ -72,7 +87,7 @@ export async function planForResponse(responseId: string): Promise<CrossCheckPla
   const scorable: CrossCheckPlan["scorable"] = [];
   const skipped: string[] = [];
   for (const r of rows) {
-    if (r.questionType !== "open") continue;
+    if (!isAiMarked(r.questionType, r.selectedOptions)) continue;
     if (!r.rubric || r.rubric.trim() === "") {
       skipped.push(`${r.answerId.slice(0, 8)} (no rubric)`);
       continue;
@@ -123,6 +138,7 @@ export async function scoreAnswerWithProvider(
       textResponse: answers.textResponse,
       audioPath: answers.audioPath,
       questionType: questions.type,
+      selectedOptions: answers.selectedOptions,
       questionText: questions.questionText,
       rubric: questions.scoringRubric,
       points: questions.points,
@@ -133,8 +149,8 @@ export async function scoreAnswerWithProvider(
     .where(eq(answers.id, answerId))
     .limit(1);
   if (!row) throw new CrossCheckError("not_found", "Answer not found.", 404);
-  if (row.questionType !== "open" || !row.rubric || !row.rubric.trim()) {
-    throw new CrossCheckError("not_scorable", "Question must be open and have a rubric.", 400);
+  if (!isAiMarked(row.questionType, row.selectedOptions) || !row.rubric || !row.rubric.trim()) {
+    throw new CrossCheckError("not_scorable", "Only written or spoken answers to a question with a rubric are AI-scored.", 400);
   }
 
   let candidateAnswer = (row.transcript ?? "").trim() || (row.textResponse ?? "").trim();
